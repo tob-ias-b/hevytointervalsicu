@@ -14,6 +14,7 @@ HELP_HTML = (APP_DIR / "help.html").read_text(encoding="utf-8")
 CSV_HTML = (WWWROOT_DIR / "csvfeed" / "index.html").read_text(encoding="utf-8")
 CSS = (APP_DIR / "styles.css").read_text(encoding="utf-8")
 JAVASCRIPT = (APP_DIR / "app.js").read_text(encoding="utf-8")
+COMMON_JAVASCRIPT = (WWWROOT_DIR / "common.js").read_text(encoding="utf-8")
 
 
 class AppMarkup(HTMLParser):
@@ -132,8 +133,8 @@ class ApiAppContractTests(unittest.TestCase):
             'fetchButton.addEventListener("click"', 1
         )[0]
         self.assertIn("Successfully uploaded ${uploadedCount} workout", upload)
-        self.assertIn('showActionError("upload", actionRequestErrorMessage(error))', upload)
-        self.assertIn("Intervals.icu returned HTTP ${status}${suffix}", JAVASCRIPT)
+        self.assertIn('showActionError("upload", common.actionRequestErrorMessage(error))', upload)
+        self.assertIn("Intervals.icu returned HTTP ${status}${suffix}", COMMON_JAVASCRIPT)
         self.assertNotIn("jsonDialog.showModal()", upload)
         self.assertNotIn("jsonPreview.textContent", upload)
 
@@ -142,8 +143,8 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn('id="uploadErrorMessage"', HTML)
         self.assertIn('id="showUploadErrorJsonButton"', HTML)
         self.assertIn('type="button" hidden>Show response JSON</button>', HTML)
-        self.assertIn("let hasResponseJson = false;", JAVASCRIPT)
-        self.assertIn("hasResponseJson = true;", JAVASCRIPT)
+        self.assertIn("let hasResponseJson = false;", COMMON_JAVASCRIPT)
+        self.assertIn("hasResponseJson = true;", COMMON_JAVASCRIPT)
         self.assertIn("showUploadErrorJsonButton.hidden = !hasResponseJson;", JAVASCRIPT)
         self.assertIn("if (!uploadErrorHasJson) return;", JAVASCRIPT)
         self.assertIn("uploadErrorResponseJson = responseJson;", JAVASCRIPT)
@@ -155,10 +156,10 @@ class ApiAppContractTests(unittest.TestCase):
         )[0]
         self.assertIn("window.confirm(", delete)
         self.assertIn("currentActivities.get(workout.id).activity", delete)
-        self.assertIn("findMatchingIntervalsActivities(activities, key)", delete)
-        self.assertIn('fields: "id,external_id"', JAVASCRIPT)
-        self.assertIn("selectedByExternalId.has(candidate.external_id)", JAVASCRIPT)
-        self.assertIn("found.length > 1", JAVASCRIPT)
+        self.assertIn("common.findMatchingIntervalsActivities(activities, key)", delete)
+        self.assertIn('fields: "id,external_id"', COMMON_JAVASCRIPT)
+        self.assertIn("selectedByExternalId.has(candidate.external_id)", COMMON_JAVASCRIPT)
+        self.assertIn("found.length > 1", COMMON_JAVASCRIPT)
         self.assertIn('{ method: "DELETE" }', delete)
         self.assertIn("selectedWorkoutIds = new Set([...selectedWorkoutIds].filter((id) => !selectedIds.has(id)));", delete)
         self.assertIn('showActionError("delete"', delete)
@@ -171,9 +172,7 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertNotIn("no matching Intervals.icu activity", delete)
 
     def test_delete_lookup_uses_selected_date_range_in_one_request(self):
-        lookup = JAVASCRIPT.split("async function findMatchingIntervalsActivities", 1)[1].split(
-            "async function deleteSelectedActivities", 1
-        )[0]
+        lookup = COMMON_JAVASCRIPT.split("async function findMatchingIntervalsActivities", 1)[1]
         self.assertIn("const dates = [];", lookup)
         self.assertIn("dates.sort();", lookup)
         self.assertIn("const oldest = dates[0];", lookup)

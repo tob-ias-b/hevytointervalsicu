@@ -7,6 +7,7 @@ PYTHON=""
 
 if command -v node >/dev/null 2>&1; then
   echo "Checking JavaScript syntax with Node..."
+  node --check "$REPO_ROOT/wwwroot/common.js"
   node --check "$APP_DIR/app.js"
 else
   echo "Node not found; skipping JavaScript syntax check."
