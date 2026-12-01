@@ -1,5 +1,6 @@
 "use strict";
 
+const common = window.HevyIntervalsCommon;
 const csvFile = document.querySelector("#csvFile");
 const timezoneInput = document.querySelector("#timezone");
 const apiKey = document.querySelector("#apiKey");
@@ -39,60 +40,6 @@ function showUploadMessage(message, type) {
   warnings.hidden = false;
 }
 
-function responseError(response, text, responseJson, hasResponseJson) {
-  let detail = text;
-  if (typeof responseJson === "string") {
-    detail = responseJson;
-  } else if (responseJson && typeof responseJson === "object") {
-    const candidate = responseJson.message || responseJson.error || responseJson.detail;
-    detail = typeof candidate === "string" ? candidate : candidate ? JSON.stringify(candidate) : text;
-  }
-  const status = `${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;
-  const suffix = detail ? `: ${detail.slice(0, 400)}` : "";
-  return {
-    message: `Intervals.icu returned HTTP ${status}${suffix}`,
-    responseJson,
-    hasResponseJson
-  };
-}
-
-async function intervalsRequest(url, key, options = {}) {
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        "Authorization": `Basic ${btoa(`API_KEY:${key}`)}`,
-        ...options.headers
-      },
-      signal: controller.signal
-    });
-    const text = (await response.text()).trim();
-    let responseJson = null;
-    let hasResponseJson = false;
-    if (text) {
-      try {
-        responseJson = JSON.parse(text);
-        hasResponseJson = true;
-      } catch (error) {}
-    }
-    return {
-      response,
-      text,
-      responseJson,
-      hasResponseJson
-    };
-  } catch (error) {
-    if (error.name === "AbortError") {
-      throw new Error("The request timed out. Check your connection and try again.");
-    }
-    throw error;
-  } finally {
-    window.clearTimeout(timeoutId);
-  }
-}
-
 function showActionError(action, message, responseJson = null, hasResponseJson = false) {
   uploadErrorAction = action;
   uploadErrorResponseJson = responseJson;
@@ -101,16 +48,6 @@ function showActionError(action, message, responseJson = null, hasResponseJson =
   uploadErrorMessage.textContent = message;
   showUploadErrorJsonButton.hidden = !hasResponseJson;
   uploadErrorDialog.showModal();
-}
-
-function actionRequestErrorMessage(error) {
-  if (error.name === "AbortError") {
-    return "The request timed out. Check your connection and try again.";
-  }
-  if (error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message || "")) {
-    return "Could not reach Intervals.icu. Check your connection and whether the API permits browser cross-origin requests.";
-  }
-  return error.message || "Unable to complete the Intervals.icu request.";
 }
 
 function parseCsv(text) {
@@ -200,27 +137,6 @@ function localDateToUtcIso(local, timeZone) {
   return new Date(utcGuess).toISOString().replace(".000Z", "Z");
 }
 
-function formatLocalIso(local) {
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${local.year}-${pad(local.month + 1)}-${pad(local.day)}T${pad(local.hour)}:${pad(local.minute)}:00`;
-}
-
-async function sha256(text) {
-  const bytes = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function numberValue(value) {
-  if (value === "" || value == null) return 0;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
-}
-
-function formatNumber(value) {
-  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)));
-}
-
 function compactSetLines(rows) {
   const exerciseMap = [];
 
@@ -231,8 +147,8 @@ function compactSetLines(rows) {
       exerciseMap.push(exercise);
     }
 
-    const weight = numberValue(row.weight_kg);
-    const reps = numberValue(row.reps);
+    const weight = common.numberValue(row.weight_kg);
+    const reps = common.numberValue(row.reps);
     const key = `${weight}|${reps}`;
     const existing = exercise.sets.find((set) => set.key === key);
     if (existing) {
@@ -244,8 +160,8 @@ function compactSetLines(rows) {
 
   return exerciseMap.map((exercise) => {
     const setLines = exercise.sets.map((set) => {
-      const weightText = set.weight > 0 ? `${formatNumber(set.weight)} kg × ` : "";
-      const repsText = set.reps > 0 ? `${formatNumber(set.reps)} reps` : "bodyweight";
+      const weightText = set.weight > 0 ? `${common.formatNumber(set.weight)} kg × ` : "";
+      const repsText = set.reps > 0 ? `${common.formatNumber(set.reps)} reps` : "bodyweight";
       const countText = set.count > 1 ? ` × ${set.count}` : "";
       return `${weightText}${repsText}${countText}`;
     });
@@ -282,15 +198,15 @@ async function convertRows(rows) {
     const endUtc = localDateToUtcIso(end, timezone);
     const elapsedSeconds = Math.round((new Date(endUtc).getTime() - new Date(startUtc).getTime()) / 1000);
 
-    const kgLifted = workout.rows.reduce((sum, row) => sum + numberValue(row.weight_kg) * numberValue(row.reps), 0);
-    const hash = await sha256(`${workout.title}|${workout.startTime}|${workout.endTime}`);
+    const kgLifted = workout.rows.reduce((sum, row) => sum + common.numberValue(row.weight_kg) * common.numberValue(row.reps), 0);
+    const hash = await common.sha256(`${workout.title}|${workout.startTime}|${workout.endTime}`);
 
     output.push({
       id: hash,
       external_id: hash,
       name: workout.title,
       description: compactSetLines(workout.rows),
-      start_date_local: formatLocalIso(start),
+      start_date_local: common.formatLocalIso(start),
       start_date: startUtc,
       timezone,
       elapsed_time: Math.max(0, elapsedSeconds),
@@ -346,7 +262,7 @@ function renderActivities(items) {
 
     const lifted = document.createElement("div");
     lifted.className = "workout-number";
-    lifted.textContent = `${formatNumber(activity.kg_lifted)} kg`;
+    lifted.textContent = `${common.formatNumber(activity.kg_lifted)} kg`;
 
     const view = document.createElement("button");
     view.type = "button";
@@ -423,81 +339,8 @@ selectAllCheckbox.addEventListener("change", () => {
 });
 
 downloadButton.addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(activities, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "intervals_icu_manual_activities.json";
-  link.click();
-  URL.revokeObjectURL(url);
+  common.downloadJson(activities);
 });
-
-function dateAfter(dateString) {
-  const date = new Date(`${dateString}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
-
-async function findMatchingIntervalsActivities(selectedActivities, key) {
-  const selectedByExternalId = new Map();
-  const dates = [];
-  for (const activity of selectedActivities) {
-    const date = activity.start_date_local.slice(0, 10);
-    if (!activity.external_id || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      throw new Error(`Cannot safely identify the Intervals.icu activity for "${activity.name}".`);
-    }
-    if (selectedByExternalId.has(activity.external_id)) {
-      throw new Error(`More than one selected workout has the same external ID. No workouts were deleted.`);
-    }
-    selectedByExternalId.set(activity.external_id, activity);
-    dates.push(date);
-  }
-
-  dates.sort();
-  const oldest = dates[0];
-  const newest = dateAfter(dates[dates.length - 1]);
-  const query = new URLSearchParams({
-    oldest: `${oldest}T00:00:00`,
-    newest: `${newest}T00:00:00`,
-    limit: "10000",
-    fields: "id,external_id"
-  });
-  const result = await intervalsRequest(
-    `https://intervals.icu/api/v1/athlete/0/activities?${query}`,
-    key
-  );
-  if (!result.response.ok) {
-    return { error: responseError(result.response, result.text, result.responseJson, result.hasResponseJson) };
-  }
-  if (!Array.isArray(result.responseJson)) {
-    throw new Error("Intervals.icu returned an unexpected activity-list response while resolving selected workouts.");
-  }
-  if (result.responseJson.length >= 10000) {
-    throw new Error(`Intervals.icu returned 10,000 or more activities from ${oldest} through ${dates[dates.length - 1]}; refusing to delete without an unambiguous lookup.`);
-  }
-
-  const matchesByExternalId = new Map();
-  for (const candidate of result.responseJson) {
-    if (!selectedByExternalId.has(candidate.external_id)) continue;
-    if (!matchesByExternalId.has(candidate.external_id)) matchesByExternalId.set(candidate.external_id, []);
-    matchesByExternalId.get(candidate.external_id).push(candidate);
-  }
-
-  const matches = [];
-  for (const activity of selectedActivities) {
-    const found = matchesByExternalId.get(activity.external_id) || [];
-    if (found.length > 1) {
-      throw new Error(`More than one Intervals.icu activity matches "${activity.name}". No workouts were deleted.`);
-    }
-    if (found.length === 1) {
-      if (typeof found[0].id !== "string" || !found[0].id) {
-        throw new Error(`The matching Intervals.icu activity for "${activity.name}" has no usable ID.`);
-      }
-      matches.push({ sourceActivity: activity, intervalsId: found[0].id });
-    }
-  }
-  return { matches };
-}
 
 async function deleteSelectedActivities(selectedActivities, key) {
   const count = selectedActivities.length;
@@ -511,7 +354,7 @@ async function deleteSelectedActivities(selectedActivities, key) {
   showUploadMessage("", "");
   const deleted = [];
   try {
-    const lookup = await findMatchingIntervalsActivities(selectedActivities, key);
+    const lookup = await common.findMatchingIntervalsActivities(selectedActivities, key);
     if (lookup.error) {
       setStatus("Delete failed", "error");
       showActionError("delete", lookup.error.message, lookup.error.responseJson, lookup.error.hasResponseJson);
@@ -532,19 +375,19 @@ async function deleteSelectedActivities(selectedActivities, key) {
       const match = matches[index];
       setStatus(`Deleting ${index + 1}/${matches.length}`);
       try {
-        const result = await intervalsRequest(
+        const result = await common.intervalsRequest(
           `https://intervals.icu/api/v1/activity/${encodeURIComponent(match.intervalsId)}`,
           key,
           { method: "DELETE" }
         );
         if (!result.response.ok) {
-          failures.push(responseError(result.response, result.text, result.responseJson, result.hasResponseJson));
+          failures.push(common.responseError(result.response, result.text, result.responseJson, result.hasResponseJson));
         } else {
           deleted.push(match.sourceActivity);
         }
       } catch (error) {
         failures.push({
-          message: actionRequestErrorMessage(error),
+          message: common.actionRequestErrorMessage(error),
           responseJson: null,
           hasResponseJson: false
         });
@@ -565,7 +408,7 @@ async function deleteSelectedActivities(selectedActivities, key) {
     showUploadMessage(`Deleted ${deleted.length} workout${deleted.length === 1 ? "" : "s"} from Intervals.icu.`, "success");
   } catch (error) {
     setStatus("Delete failed", "error");
-    showActionError("delete", actionRequestErrorMessage(error));
+    showActionError("delete", common.actionRequestErrorMessage(error));
   } finally {
     actionSelect.disabled = false;
     updateSelectionControls();
@@ -594,14 +437,14 @@ uploadButton.addEventListener("click", async () => {
     actionSelect.disabled = true;
     setStatus("Uploading");
 
-    const result = await intervalsRequest("https://intervals.icu/api/v1/athlete/0/activities/manual/bulk", key, {
+    const result = await common.intervalsRequest("https://intervals.icu/api/v1/athlete/0/activities/manual/bulk", key, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(selectedActivities)
     });
 
     if (!result.response.ok) {
-      const error = responseError(result.response, result.text, result.responseJson, result.hasResponseJson);
+      const error = common.responseError(result.response, result.text, result.responseJson, result.hasResponseJson);
       setStatus("Upload failed", "error");
       showActionError("upload", error.message, error.responseJson, error.hasResponseJson);
       return;
@@ -611,7 +454,7 @@ uploadButton.addEventListener("click", async () => {
     showUploadMessage(`Successfully uploaded ${uploadedCount} workout${uploadedCount === 1 ? "" : "s"} to Intervals.icu.`, "success");
   } catch (error) {
     setStatus("Upload failed", "error");
-    showActionError("upload", actionRequestErrorMessage(error));
+    showActionError("upload", common.actionRequestErrorMessage(error));
   } finally {
     actionSelect.disabled = false;
     updateSelectionControls();
