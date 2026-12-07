@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy &amp; Contact · Hevy to intervals.icu</title>
+  <link rel="stylesheet" href="apifeed/styles.css">
+</head>
+<body>
+  <main class="shell help-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">HEVY TO INTERVALS.ICU</p>
+        <h1>Privacy &amp; data use</h1>
+      </div>
+    </header>
+
+    <article class="panel help-content">
+      <p>Last updated: 7 December 2026</p>
+
+      <section>
+        <h2>Who operates this app</h2>
+        <p>Hevy to intervals.icu is an independent project operated by the Independent Project Maintainer. It is not affiliated with or endorsed by Hevy or Intervals.icu.</p>
+        <p>For questions or privacy requests, contact the maintainer through <a href="https://github.com/tob-ias-b/hevytointervalsicu/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>. Issues are public; do not include workout exports, health information, API keys, or OAuth tokens.</p>
+      </section>
+
+      <section>
+        <h2>What the app does with your data</h2>
+        <ul>
+          <li><strong>CSV Feed:</strong> reads the CSV you choose in your browser and converts workout names, dates, exercise and set details, and calculated volume into activity data. The CSV is not uploaded to this project.</li>
+          <li><strong>API Feed:</strong> sends your Hevy API key directly from your browser to Hevy to retrieve workouts. The key is used for those requests and is not saved by the app to browser storage.</li>
+          <li><strong>Intervals.icu:</strong> when you choose an action, the app sends only the selected activity data to Intervals.icu to upload it. For deletion, it first looks up activity IDs and external IDs, then deletes only matching activities after your confirmation.</li>
+          <li><strong>Downloads:</strong> JSON downloads are created in your browser for you to save. The app does not send downloaded files to the maintainer.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Credentials and OAuth</h2>
+        <p>The CSV Feed sends your Intervals.icu API key directly to Intervals.icu. The API Feed uses Intervals.icu OAuth with PKCE and requests <code>ACTIVITY:WRITE</code>. Intervals.icu documents this scope as including read access; this app uses that access to look up activity IDs and external IDs for deletion. Your OAuth access token is kept in this tab's session storage and sent directly to Intervals.icu. The app does not send it to Hevy or to the maintainer.</p>
+        <p>API keys are entered into the page and used for requests; the app does not save them to its own browser storage. Your browser or extensions may handle page data according to their own settings. The OAuth token is accessible to scripts running on this site, so use the app over HTTPS, keep your browser secure, and disconnect if you no longer want the app connected.</p>
+      </section>
+
+      <section>
+        <h2>Storage and third parties</h2>
+        <p>The app runs in your browser and has no application backend that stores your workouts or credentials. Workout data is held in page memory while you use the app; the OAuth token remains in tab-scoped session storage until you disconnect, an API request is rejected as unauthorized, or the browser clears the session. Files you download are under your control.</p>
+        <p>Hevy receives API Feed workout requests and your Hevy API key. Intervals.icu receives the API requests and activity data you choose to send, and stores uploaded activities under its own terms and privacy practices. The static site host may process ordinary requests and security logs when serving the app, under its own policies. The app does not include advertising or analytics code.</p>
+        <p>Workout data comes from your Hevy account or export. Check Hevy's terms and any applicable data-source restrictions before transferring it to another service.</p>
+      </section>
+
+      <section>
+        <h2>Your choices</h2>
+        <p>You choose which workouts to upload or delete. You can disconnect the API Feed from Intervals.icu to revoke its access and remove the token from this tab. The app does not retain a server-side copy of your workouts; manage uploaded activities and any data held by providers directly with those providers.</p>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

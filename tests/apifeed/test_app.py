@@ -12,6 +12,8 @@ LANDING_HTML = (WWWROOT_DIR / "index.html").read_text(encoding="utf-8")
 HTML = (APP_DIR / "index.html").read_text(encoding="utf-8")
 HELP_HTML = (APP_DIR / "help.html").read_text(encoding="utf-8")
 CSV_HTML = (WWWROOT_DIR / "csvfeed" / "index.html").read_text(encoding="utf-8")
+CSV_HELP_HTML = (WWWROOT_DIR / "csvfeed" / "help.html").read_text(encoding="utf-8")
+PRIVACY_HTML = (WWWROOT_DIR / "privacy.html").read_text(encoding="utf-8")
 CSS = (APP_DIR / "styles.css").read_text(encoding="utf-8")
 JAVASCRIPT = (APP_DIR / "app.js").read_text(encoding="utf-8")
 AUTH_JAVASCRIPT = (APP_DIR / "intervals-auth.js").read_text(encoding="utf-8")
@@ -210,9 +212,32 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn('"Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif', LANDING_HTML)
         self.assertNotIn("Georgia, serif", LANDING_HTML)
 
-    def test_both_app_pages_have_back_links_to_landing_page(self):
+    def test_both_app_pages_have_home_links_to_landing_page(self):
         for app_html in (HTML, CSV_HTML):
-            self.assertRegex(app_html, r'<a\b[^>]*class="back-link"[^>]*href="\.\./index\.html"[^>]*>Back</a>')
+            self.assertRegex(app_html, r'<a\b[^>]*class="back-link"[^>]*href="\.\./index\.html"[^>]*>Home</a>')
+
+    def test_project_links_are_centered_on_all_user_pages(self):
+        self.assertIn('href="privacy.html" target="_blank" rel="noopener noreferrer"', LANDING_HTML)
+        self.assertIn('href="https://github.com/tob-ias-b/hevytointervalsicu"', LANDING_HTML)
+        for page in (HTML, CSV_HTML, HELP_HTML, CSV_HELP_HTML):
+            self.assertIn('href="../privacy.html" target="_blank" rel="noopener noreferrer"', page)
+            self.assertIn('href="https://github.com/tob-ias-b/hevytointervalsicu"', page)
+            self.assertIn('class="site-footer"', page)
+        self.assertIn("Independent Project Maintainer", PRIVACY_HTML)
+        self.assertIn("github.com/tob-ias-b/hevytointervalsicu/issues", PRIVACY_HTML)
+        self.assertIn("ACTIVITY:WRITE", PRIVACY_HTML)
+
+    def test_help_links_open_new_tabs_and_help_pages_have_no_back_links(self):
+        for app_page in (HTML, CSV_HTML):
+            page = AppMarkup()
+            page.feed(app_page)
+            help_link = next(link for link in page.links if link.get("href") == "help.html")
+            self.assertEqual("_blank", help_link.get("target"))
+            self.assertIn("noopener", help_link.get("rel", ""))
+        for page in (HELP_HTML, CSV_HELP_HTML, PRIVACY_HTML):
+            self.assertNotIn("Back to app", page)
+            self.assertNotIn("Back to app selection", page)
+            self.assertNotIn('href="index.html"', page)
 
     def test_api_app_help_link_opens_separate_tab(self):
         links = markup().links
