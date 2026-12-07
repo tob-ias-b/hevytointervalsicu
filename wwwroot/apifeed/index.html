@@ -45,10 +45,10 @@
         </label>
 
         <h2>Intervals.icu</h2>
-        <label class="field">
-          <span>Intervals.icu API key</span>
-          <input id="intervalsApiKey" type="password" autocomplete="current-password" placeholder="Stored only in this tab">
-        </label>
+        <p id="intervalsConnectionStatus" class="connection-status" role="status">Checking connection…</p>
+        <button id="connectIntervalsButton" class="primary" type="button">Connect Intervals.icu</button>
+        <button id="disconnectIntervalsButton" type="button" hidden>Disconnect</button>
+        <p class="connection-note">Connection is private to this browser.</p>
 
         <label class="field">
           <span>Action</span>
@@ -92,7 +92,7 @@
           <span class="workout-number">Volume</span>
         </div>
         <div id="workoutList" class="workout-list">
-          <div class="empty">Enter your Hevy API key and select Fetch to load workouts.</div>
+          <div class="empty">Enter your Hevy API key, connect Intervals.icu, and select Fetch to load workouts.</div>
         </div>
       </section>
     </section>

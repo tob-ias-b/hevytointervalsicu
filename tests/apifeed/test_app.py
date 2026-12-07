@@ -15,6 +15,7 @@ CSV_HTML = (WWWROOT_DIR / "csvfeed" / "index.html").read_text(encoding="utf-8")
 CSS = (APP_DIR / "styles.css").read_text(encoding="utf-8")
 JAVASCRIPT = (APP_DIR / "app.js").read_text(encoding="utf-8")
 COMMON_JAVASCRIPT = (WWWROOT_DIR / "common.js").read_text(encoding="utf-8")
+FUNCTIONS_JAVASCRIPT = (REPO_ROOT / "api" / "src" / "index.js").read_text(encoding="utf-8")
 
 
 class AppMarkup(HTMLParser):
@@ -55,14 +56,16 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertTrue(selectors)
         self.assertEqual(set(), selectors - ids)
 
-    def test_markup_loads_local_assets_and_has_separate_api_keys(self):
+    def test_markup_loads_local_assets_and_only_asks_for_hevy_key(self):
         parsed = markup()
         for asset in parsed.assets:
             self.assertTrue((APP_DIR / asset).is_file(), asset)
         self.assertIn('id="hevyApiKey"', HTML)
-        self.assertIn('id="intervalsApiKey"', HTML)
+        self.assertIn('id="connectIntervalsButton"', HTML)
+        self.assertIn('id="disconnectIntervalsButton"', HTML)
+        self.assertNotIn('id="intervalsApiKey"', HTML)
         self.assertIn("Hevy API key", HTML)
-        self.assertIn("Intervals.icu API key", HTML)
+        self.assertNotIn("Intervals.icu API key", HTML)
 
     def test_feed_notice_is_between_header_and_app_grid(self):
         notice = (
@@ -118,7 +121,7 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn("selectedWorkoutIds = new Set();", JAVASCRIPT)
         self.assertIn("selectAllCheckbox.indeterminate", JAVASCRIPT)
         self.assertIn("body: JSON.stringify(activities)", JAVASCRIPT)
-        self.assertIn("uploadButton.disabled = selectedCount === 0 || busy;", JAVASCRIPT)
+        self.assertIn("uploadButton.disabled = selectedCount === 0 || busy || !intervalsConnected;", JAVASCRIPT)
 
     def test_action_menu_updates_button_and_offers_upload_or_delete(self):
         self.assertIn('<select id="actionSelect">', HTML)
@@ -156,11 +159,12 @@ class ApiAppContractTests(unittest.TestCase):
         )[0]
         self.assertIn("window.confirm(", delete)
         self.assertIn("currentActivities.get(workout.id).activity", delete)
-        self.assertIn("common.findMatchingIntervalsActivities(activities, key)", delete)
+        self.assertIn("common.findMatchingIntervalsActivitiesForApp(activities)", delete)
         self.assertIn('fields: "id,external_id"', COMMON_JAVASCRIPT)
         self.assertIn("selectedByExternalId.has(candidate.external_id)", COMMON_JAVASCRIPT)
         self.assertIn("found.length > 1", COMMON_JAVASCRIPT)
         self.assertIn('{ method: "DELETE" }', delete)
+        self.assertIn("common.intervalsAppRequest(", delete)
         self.assertIn("selectedWorkoutIds = new Set([...selectedWorkoutIds].filter((id) => !selectedIds.has(id)));", delete)
         self.assertIn('showActionError("delete"', delete)
         self.assertNotIn("currentWorkouts = currentWorkouts.filter", delete)
@@ -179,7 +183,8 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn("const newest = dateAfter(dates[dates.length - 1]);", lookup)
         self.assertIn('oldest: `${oldest}T00:00:00`', lookup)
         self.assertIn('newest: `${newest}T00:00:00`', lookup)
-        self.assertEqual(1, lookup.count("await intervalsRequest("))
+        self.assertEqual(1, lookup.count("intervalsRequest(`"))
+        self.assertEqual(1, lookup.count("const result = await request(query);"))
         self.assertNotIn("for (const [date", lookup)
 
     def test_external_requests_have_a_finite_timeout(self):
@@ -222,11 +227,33 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertTrue((APP_DIR / "styles.css").is_file())
         self.assertIn("https://developers.hevy.com/docs", HELP_HTML)
         self.assertIn("does not document a self-service key-generation location", HELP_HTML)
-        self.assertIn("Intervals.icu API key", HELP_HTML)
+        self.assertIn("Connect Intervals.icu", HELP_HTML)
         self.assertIn("Select all", HELP_HTML)
         self.assertIn("current page", HELP_HTML)
-        self.assertIn("cross-origin", HELP_HTML)
         self.assertIn("cannot be undone", HELP_HTML)
+
+    def test_intervals_requests_use_functions_and_not_browser_credentials(self):
+        self.assertIn('fetch(`/api/intervals${path}`', COMMON_JAVASCRIPT)
+        self.assertIn('Authorization: `Bearer ${accessToken}`', FUNCTIONS_JAVASCRIPT)
+        self.assertIn("encryptSecret(tokenData.access_token)", FUNCTIONS_JAVASCRIPT)
+        self.assertIn("ACTIVITY:WRITE", FUNCTIONS_JAVASCRIPT)
+        self.assertNotIn("INTERVALS_CLIENT_SECRET", JAVASCRIPT)
+        self.assertNotIn("API_KEY:", JAVASCRIPT)
+
+    def test_functions_expose_connection_upload_lookup_and_delete_routes(self):
+        for route in (
+            'route: "intervals/connection"',
+            'route: "intervals/connect"',
+            'route: "intervals/callback"',
+            'route: "intervals/activities"',
+            'route: "intervals/activities/manual/bulk"',
+            'route: "intervals/activities/{id}"'
+        ):
+            self.assertIn(route, FUNCTIONS_JAVASCRIPT)
+        self.assertIn("requireSameOrigin(request)", FUNCTIONS_JAVASCRIPT)
+        self.assertIn("INTERVALS_STORAGE_CONNECTION_STRING", FUNCTIONS_JAVASCRIPT)
+        self.assertIn('"@azure/functions"', (REPO_ROOT / "api" / "package.json").read_text(encoding="utf-8"))
+        self.assertIn('api_location: "/api"', (REPO_ROOT / ".github" / "workflows" / "azure-static-web-apps-happy-mushroom-0b80c1410.yml").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
