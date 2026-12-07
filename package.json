@@ -1,0 +1,17 @@
+{
+  "name": "hevy-to-intervals-static",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "esbuild wwwroot/apifeed/app.js --bundle --platform=browser --target=es2020 --outfile=wwwroot/apifeed/app.bundle.js"
+  },
+  "dependencies": {
+    "oauth4webapi": "3.8.9"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -14,8 +14,8 @@ HELP_HTML = (APP_DIR / "help.html").read_text(encoding="utf-8")
 CSV_HTML = (WWWROOT_DIR / "csvfeed" / "index.html").read_text(encoding="utf-8")
 CSS = (APP_DIR / "styles.css").read_text(encoding="utf-8")
 JAVASCRIPT = (APP_DIR / "app.js").read_text(encoding="utf-8")
+AUTH_JAVASCRIPT = (APP_DIR / "intervals-auth.js").read_text(encoding="utf-8")
 COMMON_JAVASCRIPT = (WWWROOT_DIR / "common.js").read_text(encoding="utf-8")
-FUNCTIONS_JAVASCRIPT = (REPO_ROOT / "api" / "src" / "index.js").read_text(encoding="utf-8")
 
 
 class AppMarkup(HTMLParser):
@@ -121,7 +121,7 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn("selectedWorkoutIds = new Set();", JAVASCRIPT)
         self.assertIn("selectAllCheckbox.indeterminate", JAVASCRIPT)
         self.assertIn("body: JSON.stringify(activities)", JAVASCRIPT)
-        self.assertIn("uploadButton.disabled = selectedCount === 0 || busy || !intervalsConnected;", JAVASCRIPT)
+        self.assertIn("uploadButton.disabled = selectedCount === 0 || busy || !intervalsAuth.isConnected;", JAVASCRIPT)
 
     def test_action_menu_updates_button_and_offers_upload_or_delete(self):
         self.assertIn('<select id="actionSelect">', HTML)
@@ -159,12 +159,12 @@ class ApiAppContractTests(unittest.TestCase):
         )[0]
         self.assertIn("window.confirm(", delete)
         self.assertIn("currentActivities.get(workout.id).activity", delete)
-        self.assertIn("common.findMatchingIntervalsActivitiesForApp(activities)", delete)
+        self.assertIn("common.findMatchingIntervalsActivitiesWithToken(activities, intervalsAuth.accessToken)", delete)
         self.assertIn('fields: "id,external_id"', COMMON_JAVASCRIPT)
         self.assertIn("selectedByExternalId.has(candidate.external_id)", COMMON_JAVASCRIPT)
         self.assertIn("found.length > 1", COMMON_JAVASCRIPT)
         self.assertIn('{ method: "DELETE" }', delete)
-        self.assertIn("common.intervalsAppRequest(", delete)
+        self.assertIn("common.intervalsOAuthRequest(", delete)
         self.assertIn("selectedWorkoutIds = new Set([...selectedWorkoutIds].filter((id) => !selectedIds.has(id)));", delete)
         self.assertIn('showActionError("delete"', delete)
         self.assertNotIn("currentWorkouts = currentWorkouts.filter", delete)
@@ -232,28 +232,34 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn("current page", HELP_HTML)
         self.assertIn("cannot be undone", HELP_HTML)
 
-    def test_intervals_requests_use_functions_and_not_browser_credentials(self):
-        self.assertIn('fetch(`/api/intervals${path}`', COMMON_JAVASCRIPT)
-        self.assertIn('Authorization: `Bearer ${accessToken}`', FUNCTIONS_JAVASCRIPT)
-        self.assertIn("encryptSecret(tokenData.access_token)", FUNCTIONS_JAVASCRIPT)
-        self.assertIn("ACTIVITY:WRITE", FUNCTIONS_JAVASCRIPT)
-        self.assertNotIn("INTERVALS_CLIENT_SECRET", JAVASCRIPT)
-        self.assertNotIn("API_KEY:", JAVASCRIPT)
+    def test_oauth_uses_public_client_pkce_and_tab_scoped_token_storage(self):
+        self.assertIn('import { createIntervalsAuth } from "./intervals-auth.js";', JAVASCRIPT)
+        self.assertIn("createIntervalsAuth(intervalsOAuthClientId, intervalsRedirectUri)", JAVASCRIPT)
+        self.assertIn('import * as oauth from "oauth4webapi";', AUTH_JAVASCRIPT)
+        self.assertIn('meta name="intervals-oauth-client-id"', HTML)
+        self.assertIn("oauth.generateRandomState()", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.generateRandomCodeVerifier()", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.calculatePKCECodeChallenge(codeVerifier)", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.authorizationCodeGrantRequest(", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.processAuthorizationCodeResponse(", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.None()", AUTH_JAVASCRIPT)
+        self.assertIn('window.sessionStorage.setItem(TOKEN_STORAGE_KEY', AUTH_JAVASCRIPT)
+        self.assertNotIn("client_secret", AUTH_JAVASCRIPT)
+        self.assertIn("ACTIVITY:WRITE", AUTH_JAVASCRIPT)
 
-    def test_functions_expose_connection_upload_lookup_and_delete_routes(self):
-        for route in (
-            'route: "intervals/connection"',
-            'route: "intervals/connect"',
-            'route: "intervals/callback"',
-            'route: "intervals/activities"',
-            'route: "intervals/activities/manual/bulk"',
-            'route: "intervals/activities/{id}"'
-        ):
-            self.assertIn(route, FUNCTIONS_JAVASCRIPT)
-        self.assertIn("requireSameOrigin(request)", FUNCTIONS_JAVASCRIPT)
-        self.assertIn("INTERVALS_STORAGE_CONNECTION_STRING", FUNCTIONS_JAVASCRIPT)
-        self.assertIn('"@azure/functions"', (REPO_ROOT / "api" / "package.json").read_text(encoding="utf-8"))
-        self.assertIn('api_location: "/api"', (REPO_ROOT / ".github" / "workflows" / "azure-static-web-apps-happy-mushroom-0b80c1410.yml").read_text(encoding="utf-8"))
+    def test_intervals_api_calls_send_bearer_token_only_to_intervals_api(self):
+        self.assertIn('Authorization: `Bearer ${accessToken}`', COMMON_JAVASCRIPT)
+        self.assertIn('target.origin !== "https://intervals.icu"', COMMON_JAVASCRIPT)
+        self.assertIn("common.intervalsOAuthRequest(", JAVASCRIPT)
+        self.assertNotIn("/api/intervals", JAVASCRIPT)
+        self.assertNotIn("intervalsAppRequest", COMMON_JAVASCRIPT)
+
+    def test_deployment_builds_static_bundle_without_functions_api(self):
+        self.assertIn('"oauth4webapi": "3.8.9"', (REPO_ROOT / "package.json").read_text(encoding="utf-8"))
+        workflow = (REPO_ROOT / ".github" / "workflows" / "azure-static-web-apps-happy-mushroom-0b80c1410.yml").read_text(encoding="utf-8")
+        self.assertIn("npm ci", workflow)
+        self.assertIn("npm run build", workflow)
+        self.assertIn('api_location: ""', workflow)
 
 
 if __name__ == "__main__":

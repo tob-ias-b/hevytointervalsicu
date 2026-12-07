@@ -4,11 +4,19 @@ set -euo pipefail
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP_DIR="$REPO_ROOT/wwwroot/csvfeed"
 PYTHON=""
+NODE=()
 
 if command -v node >/dev/null 2>&1; then
+  NODE=(node)
+elif command -v flatpak-spawn >/dev/null 2>&1 \
+  && flatpak-spawn --host node --version >/dev/null 2>&1; then
+  NODE=(flatpak-spawn --host node)
+fi
+
+if ((${#NODE[@]})); then
   echo "Checking JavaScript syntax with Node..."
-  node --check "$REPO_ROOT/wwwroot/common.js"
-  node --check "$APP_DIR/app.js"
+  "${NODE[@]}" --check "$REPO_ROOT/wwwroot/common.js"
+  "${NODE[@]}" --check "$APP_DIR/app.js"
 else
   echo "Node not found; skipping JavaScript syntax check."
 fi

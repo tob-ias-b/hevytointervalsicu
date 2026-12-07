@@ -75,17 +75,23 @@ const HevyIntervalsCommon = (() => {
     }
   }
 
-  async function intervalsAppRequest(path, options = {}) {
-    if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) {
-      throw new Error("Invalid Intervals.icu request path.");
+  async function intervalsOAuthRequest(url, accessToken, options = {}) {
+    const target = new URL(url);
+    if (
+      target.origin !== "https://intervals.icu" ||
+      !target.pathname.startsWith("/api/v1/") ||
+      typeof accessToken !== "string" ||
+      !accessToken
+    ) {
+      throw new Error("Invalid Intervals.icu OAuth request.");
     }
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const response = await fetch(`/api/intervals${path}`, {
+      const response = await fetch(target, {
         ...options,
-        credentials: "same-origin",
         headers: {
+          Authorization: `Bearer ${accessToken}`,
           ...options.headers
         },
         signal: controller.signal
@@ -175,9 +181,12 @@ const HevyIntervalsCommon = (() => {
     );
   }
 
-  async function findMatchingIntervalsActivitiesForApp(selectedActivities) {
+  async function findMatchingIntervalsActivitiesWithToken(selectedActivities, accessToken) {
     return findMatchingIntervalsActivitiesUsing(selectedActivities, (query) =>
-      intervalsAppRequest(`/activities?${query}`)
+      intervalsOAuthRequest(
+        `https://intervals.icu/api/v1/athlete/0/activities?${query}`,
+        accessToken
+      )
     );
   }
 
@@ -246,14 +255,14 @@ const HevyIntervalsCommon = (() => {
     sha256,
     responseError,
     intervalsRequest,
-    intervalsAppRequest,
+    intervalsOAuthRequest,
     actionRequestErrorMessage,
     dateAfter,
     formatLocalIso,
     validDate,
     downloadJson,
     findMatchingIntervalsActivities,
-    findMatchingIntervalsActivitiesForApp
+    findMatchingIntervalsActivitiesWithToken
   });
 })();
 

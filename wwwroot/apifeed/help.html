@@ -19,7 +19,7 @@
     <article class="panel help-content">
       <section>
         <h2>Before you start</h2>
-        <p>Serve the app over HTTPS or from localhost. The API Feed uses its Azure Functions backend for Intervals.icu requests; your browser connects directly to Hevy.</p>
+        <p>Use the app over HTTPS. API Feed connects directly from your browser to Hevy and Intervals.icu. Browser storage and Intervals.icu CORS support are required.</p>
       </section>
 
       <section>
@@ -45,16 +45,16 @@
       <section>
         <h2>Connect, upload, or delete</h2>
         <ol>
-          <li>Select <strong>Connect Intervals.icu</strong> and approve the app’s activity-write access on Intervals.icu. The connection is private to this browser.</li>
+          <li>Select <strong>Connect Intervals.icu</strong> and approve the app’s activity-write access on Intervals.icu. The connection is private to this browser tab.</li>
           <li>Choose <strong>Upload</strong> or <strong>Delete</strong> in the <strong>Action</strong> menu. The main button updates to show the selected action. Only checked workouts on the current page are affected.</li>
           <li>Deleting permanently removes matching activities from Intervals.icu and cannot be undone. The app asks for confirmation and will not delete workouts if an activity cannot be identified safely.</li>
-          <li>Select <strong>Disconnect</strong> to revoke the app’s Intervals.icu access and remove the connection from this browser.</li>
+          <li>Select <strong>Disconnect</strong> to revoke the app’s Intervals.icu access and remove the connection from this tab.</li>
           <li>Review the success or error message shown by the app. If access is revoked or expires, connect again.</li>
         </ol>
       </section>
 
       <aside class="help-note">
-        Your Intervals.icu access token is stored encrypted by the app’s Azure Functions backend and is never sent to the browser. The Hevy API key remains in this page; do not share screenshots containing it.
+        The Intervals.icu access token is held in this tab’s session storage so it survives a page refresh, then sent directly to Intervals.icu. The token is available to page scripts; keep the app’s dependencies and browser secure. The Hevy API key remains in this page.
       </aside>
     </article>
   </main>
