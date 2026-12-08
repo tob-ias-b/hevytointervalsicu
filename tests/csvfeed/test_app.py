@@ -149,7 +149,8 @@ class CsvAppSelectionTests(unittest.TestCase):
         self.assertIn("const newest = dateAfter(dates[dates.length - 1]);", lookup)
         self.assertIn('oldest: `${oldest}T00:00:00`', lookup)
         self.assertIn('newest: `${newest}T00:00:00`', lookup)
-        self.assertEqual(1, lookup.count("await intervalsRequest("))
+        self.assertEqual(1, lookup.count("intervalsRequest(`"))
+        self.assertEqual(1, lookup.count("const result = await request(query);"))
         self.assertNotIn("for (const [date", lookup)
 
     def test_selection_header_and_rows_share_responsive_grid(self):

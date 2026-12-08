@@ -1,9 +1,16 @@
+import { createIntervalsAuth } from "./intervals-auth.js";
+
 "use strict";
 
 const common = window.HevyIntervalsCommon;
+const intervalsOAuthClientId = document.querySelector('meta[name="intervals-oauth-client-id"]').content.trim();
+const intervalsRedirectUri = new URL("/apifeed/", window.location.origin).toString();
+const intervalsAuth = createIntervalsAuth(intervalsOAuthClientId, intervalsRedirectUri);
 const timezoneInput = document.querySelector("#timezone");
 const hevyApiKeyInput = document.querySelector("#hevyApiKey");
-const intervalsApiKeyInput = document.querySelector("#intervalsApiKey");
+const intervalsConnectionStatus = document.querySelector("#intervalsConnectionStatus");
+const connectIntervalsButton = document.querySelector("#connectIntervalsButton");
+const disconnectIntervalsButton = document.querySelector("#disconnectIntervalsButton");
 const actionSelect = document.querySelector("#actionSelect");
 const fetchButton = document.querySelector("#fetchButton");
 const downloadButton = document.querySelector("#downloadButton");
@@ -35,6 +42,7 @@ let currentPage = 0;
 let pageCount = 0;
 let isFetching = false;
 let isUploading = false;
+let isDisconnecting = false;
 let uploadErrorResponseJson = null;
 let uploadErrorHasJson = false;
 let uploadErrorAction = "upload";
@@ -50,6 +58,12 @@ function showWarning(message, type = "") {
   warnings.textContent = message;
   warnings.hidden = !message;
   warnings.className = `warnings ${type}`.trim();
+}
+
+function clearIntervalsConnection() {
+  intervalsAuth.clearConnection();
+  intervalsConnectionStatus.textContent = "Not connected.";
+  updateControls();
 }
 
 function showActionError(action, message, responseJson = null, hasResponseJson = false) {
@@ -165,7 +179,7 @@ function updateControls() {
   const selectedCount = selectedWorkoutIds.size;
   const firstPage = currentPage <= 1;
   const lastPage = currentPage <= 0 || currentPage >= pageCount;
-  const busy = isFetching || isUploading;
+  const busy = isFetching || isUploading || isDisconnecting;
 
   fetchButton.disabled = busy;
   actionSelect.disabled = busy;
@@ -180,7 +194,11 @@ function updateControls() {
   selectAllCheckbox.checked = hasWorkouts && selectedCount === currentWorkouts.length;
   selectAllCheckbox.indeterminate = selectedCount > 0 && selectedCount < currentWorkouts.length;
   downloadButton.disabled = selectedCount === 0 || busy;
-  uploadButton.disabled = selectedCount === 0 || busy;
+  uploadButton.disabled = selectedCount === 0 || busy || !intervalsAuth.isConnected;
+  connectIntervalsButton.disabled = busy || !intervalsOAuthClientId;
+  disconnectIntervalsButton.disabled = busy;
+  connectIntervalsButton.hidden = intervalsAuth.isConnected;
+  disconnectIntervalsButton.hidden = !intervalsAuth.isConnected;
   uploadButton.textContent = actionSelect.value === "delete"
     ? "Delete selected from intervals.icu"
     : "Upload selected to intervals.icu";
@@ -313,7 +331,7 @@ function downloadSelectedActivities() {
   common.downloadJson(activities);
 }
 
-async function deleteSelectedActivities(selectedWorkouts, key) {
+async function deleteSelectedActivities(selectedWorkouts) {
   const count = selectedWorkouts.length;
   if (!window.confirm(`Permanently delete ${count} selected workout${count === 1 ? "" : "s"} from Intervals.icu? This cannot be undone.`)) {
     return;
@@ -327,8 +345,12 @@ async function deleteSelectedActivities(selectedWorkouts, key) {
   const activities = selectedWorkouts.map((workout) => currentActivities.get(workout.id).activity);
   const deleted = [];
   try {
-    const lookup = await common.findMatchingIntervalsActivities(activities, key);
+    const lookup = await common.findMatchingIntervalsActivitiesWithToken(activities, intervalsAuth.accessToken);
     if (lookup.error) {
+      if (lookup.error.status === 401) {
+        clearIntervalsConnection();
+        showWarning("Intervals.icu authorization has expired or was revoked. Connect again to continue.", "error");
+      }
       setStatus("Delete failed", "error");
       showActionError("delete", lookup.error.message, lookup.error.responseJson, lookup.error.hasResponseJson);
       return;
@@ -348,12 +370,21 @@ async function deleteSelectedActivities(selectedWorkouts, key) {
       const match = matches[index];
       setStatus(`Deleting ${index + 1}/${matches.length}`);
       try {
-        const result = await common.intervalsRequest(
+        const result = await common.intervalsOAuthRequest(
           `https://intervals.icu/api/v1/activity/${encodeURIComponent(match.intervalsId)}`,
-          key,
+          intervalsAuth.accessToken,
           { method: "DELETE" }
         );
         if (!result.response.ok) {
+          if (result.response.status === 401) {
+            clearIntervalsConnection();
+            failures.push({
+              message: "Intervals.icu authorization has expired or was revoked. Connect again to continue.",
+              responseJson: result.responseJson,
+              hasResponseJson: result.hasResponseJson
+            });
+            break;
+          }
           failures.push(common.responseError(result.response, result.text, result.responseJson, result.hasResponseJson));
         } else {
           deleted.push(match);
@@ -389,18 +420,17 @@ async function deleteSelectedActivities(selectedWorkouts, key) {
 }
 
 async function uploadSelectedActivities() {
-  const key = intervalsApiKeyInput.value.trim();
   const action = actionSelect.value;
-  if (!key) {
-    setStatus("Intervals key required", "error");
-    showActionError(action, `Enter your Intervals.icu API key to ${action} selected workouts.`);
+  if (!intervalsAuth.isConnected) {
+    setStatus("Connect Intervals.icu", "error");
+    showWarning("Connect your Intervals.icu account before uploading or deleting workouts.");
     return;
   }
 
   const selected = currentWorkouts.filter((workout) => selectedWorkoutIds.has(workout.id));
   if (selected.length === 0) return;
   if (action === "delete") {
-    await deleteSelectedActivities(selected, key);
+    await deleteSelectedActivities(selected);
     return;
   }
 
@@ -412,12 +442,20 @@ async function uploadSelectedActivities() {
   setStatus("Uploading");
   showWarning("");
   try {
-    const result = await common.intervalsRequest("https://intervals.icu/api/v1/athlete/0/activities/manual/bulk", key, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(activities)
-    });
+    const result = await common.intervalsOAuthRequest(
+      "https://intervals.icu/api/v1/athlete/0/activities/manual/bulk",
+      intervalsAuth.accessToken,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(activities)
+      }
+    );
     if (!result.response.ok) {
+      if (result.response.status === 401) {
+        clearIntervalsConnection();
+        showWarning("Intervals.icu authorization has expired or was revoked. Connect again to continue.", "error");
+      }
       const error = common.responseError(result.response, result.text, result.responseJson, result.hasResponseJson);
       setStatus("Upload failed", "error");
       showActionError("upload", error.message, error.responseJson, error.hasResponseJson);
@@ -435,6 +473,64 @@ async function uploadSelectedActivities() {
   }
 }
 
+async function connectIntervals() {
+  try {
+    await intervalsAuth.connect();
+  } catch (error) {
+    showWarning(error.message || "Could not start the Intervals.icu connection.", "error");
+  }
+}
+
+async function completeIntervalsOAuthCallback() {
+  try {
+    const connection = await intervalsAuth.completeCallback();
+    if (!connection) return;
+    intervalsConnectionStatus.textContent = `Connected${connection.athleteName ? ` as ${connection.athleteName}` : ""}.`;
+    showWarning("Intervals.icu connected successfully.", "success");
+  } catch (error) {
+    showWarning(error.message || "Could not complete the Intervals.icu connection.", "error");
+  } finally {
+    updateControls();
+  }
+}
+
+async function disconnectIntervals() {
+  isDisconnecting = true;
+  updateControls();
+  setStatus("Disconnecting");
+  showWarning("");
+  try {
+    const result = await common.intervalsOAuthRequest(
+      "https://intervals.icu/api/v1/disconnect-app",
+      intervalsAuth.accessToken,
+      { method: "DELETE" }
+    );
+    if (result.response.status === 401) {
+      clearIntervalsConnection();
+      setStatus("Disconnected", "success");
+      showWarning("The Intervals.icu connection was already revoked.", "success");
+      return;
+    }
+    if (!result.response.ok) {
+      throw new Error(common.responseError(
+        result.response,
+        result.text,
+        result.responseJson,
+        result.hasResponseJson
+      ).message);
+    }
+    clearIntervalsConnection();
+    setStatus("Disconnected", "success");
+    showWarning("Your Intervals.icu connection has been removed from this browser.", "success");
+  } catch (error) {
+    setStatus("Disconnect failed", "error");
+    showWarning(common.actionRequestErrorMessage(error), "error");
+  } finally {
+    isDisconnecting = false;
+    updateControls();
+  }
+}
+
 fetchButton.addEventListener("click", () => loadPage(1));
 firstPageButton.addEventListener("click", () => loadPage(1));
 previousPageButton.addEventListener("click", () => loadPage(Math.max(1, currentPage - 1)));
@@ -448,6 +544,10 @@ selectAllCheckbox.addEventListener("change", () => {
 });
 downloadButton.addEventListener("click", downloadSelectedActivities);
 uploadButton.addEventListener("click", uploadSelectedActivities);
+connectIntervalsButton.addEventListener("click", () => {
+  void connectIntervals();
+});
+disconnectIntervalsButton.addEventListener("click", disconnectIntervals);
 actionSelect.addEventListener("change", updateControls);
 document.querySelector("#closeDialog").addEventListener("click", () => jsonDialog.close());
 document.querySelector("#closeUploadErrorDialog").addEventListener("click", () => uploadErrorDialog.close());
@@ -459,5 +559,16 @@ showUploadErrorJsonButton.addEventListener("click", () => {
   jsonDialog.showModal();
 });
 
-showEmpty("Enter your Hevy API key and select Fetch to load workouts.");
+showEmpty("Enter your Hevy API key, connect Intervals.icu, and select Fetch to load workouts.");
+try {
+  intervalsAuth.restoreConnection();
+} catch (error) {
+  intervalsConnectionStatus.textContent = error.message || "Browser session storage is unavailable.";
+}
+if (intervalsAuth.isConnected) {
+  intervalsConnectionStatus.textContent = `Connected${intervalsAuth.athleteName ? ` as ${intervalsAuth.athleteName}` : ""}.`;
+} else if (!intervalsOAuthClientId) {
+  intervalsConnectionStatus.textContent = "Intervals.icu connection is not configured.";
+}
 updateControls();
+void completeIntervalsOAuthCallback();

@@ -13,13 +13,12 @@
         <p class="eyebrow">API FEED GUIDE</p>
         <h1>Using the API app</h1>
       </div>
-      <a class="back-link" href="index.html">Back to app</a>
     </header>
 
     <article class="panel help-content">
       <section>
         <h2>Before you start</h2>
-        <p>Serve the app over HTTPS or from localhost. Your browser must be able to connect directly to both Hevy and Intervals.icu; the app does not use a server-side proxy.</p>
+        <p>Use the app over HTTPS. API Feed connects directly from your browser to Hevy and Intervals.icu. Browser storage and Intervals.icu CORS support are required.</p>
       </section>
 
       <section>
@@ -29,11 +28,6 @@
           <li>The published API documentation identifies the credential as an API key sent in the <code>api-key</code> request header, but does not document a self-service key-generation location. If you cannot obtain a key through Hevy, <a href="https://help.hevyapp.com/hc/en-us" target="_blank" rel="noopener noreferrer">contact Hevy support</a> to request API access.</li>
           <li>Do not enter your Hevy account password here. Use only an API key issued or approved by Hevy.</li>
         </ol>
-      </section>
-
-      <section>
-        <h2>Get an Intervals.icu API key</h2>
-        <p>In Intervals.icu, open your account or athlete settings and find the API key option. Copy that key for the upload field. Keep it private; it is separate from your Hevy key.</p>
       </section>
 
       <section>
@@ -48,19 +42,25 @@
       </section>
 
       <section>
-        <h2>Upload or delete selected activities</h2>
+        <h2>Connect, upload, or delete</h2>
         <ol>
-          <li>Enter your Intervals.icu API key in the <strong>Intervals.icu API key</strong> field.</li>
+          <li>Select <strong>Connect Intervals.icu</strong> and approve the app’s activity-write access on Intervals.icu. The connection is private to this browser tab.</li>
           <li>Choose <strong>Upload</strong> or <strong>Delete</strong> in the <strong>Action</strong> menu. The main button updates to show the selected action. Only checked workouts on the current page are affected.</li>
           <li>Deleting permanently removes matching activities from Intervals.icu and cannot be undone. The app asks for confirmation and will not delete workouts if an activity cannot be identified safely.</li>
-          <li>Review the success or error message shown by the app. If browser access is blocked, check whether the API allows cross-origin requests from where this app is hosted.</li>
+          <li>Select <strong>Disconnect</strong> to revoke the app’s Intervals.icu access and remove the connection from this tab.</li>
+          <li>Review the success or error message shown by the app. If access is revoked or expires, connect again.</li>
         </ol>
       </section>
 
       <aside class="help-note">
-        API keys are held only in the current page and sent to their respective API. Do not share screenshots containing keys, and close the app tab when finished.
+        The Intervals.icu access token is held in this tab’s session storage so it survives a page refresh, then sent directly to Intervals.icu. The token is available to page scripts; keep the app’s dependencies and browser secure. The Hevy API key remains in this page.
       </aside>
     </article>
+    <footer class="site-footer">
+      <a href="../privacy.html" target="_blank" rel="noopener noreferrer">Privacy &amp; contact</a>
+      <span aria-hidden="true"> · </span>
+      <a href="https://github.com/tob-ias-b/hevytointervalsicu" target="_blank" rel="noopener noreferrer">GitHub project</a>
+    </footer>
   </main>
 </body>
 </html>

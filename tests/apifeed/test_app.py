@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import re
 import unittest
 from html.parser import HTMLParser
@@ -12,8 +13,11 @@ LANDING_HTML = (WWWROOT_DIR / "index.html").read_text(encoding="utf-8")
 HTML = (APP_DIR / "index.html").read_text(encoding="utf-8")
 HELP_HTML = (APP_DIR / "help.html").read_text(encoding="utf-8")
 CSV_HTML = (WWWROOT_DIR / "csvfeed" / "index.html").read_text(encoding="utf-8")
+CSV_HELP_HTML = (WWWROOT_DIR / "csvfeed" / "help.html").read_text(encoding="utf-8")
+PRIVACY_HTML = (WWWROOT_DIR / "privacy.html").read_text(encoding="utf-8")
 CSS = (APP_DIR / "styles.css").read_text(encoding="utf-8")
 JAVASCRIPT = (APP_DIR / "app.js").read_text(encoding="utf-8")
+AUTH_JAVASCRIPT = (APP_DIR / "intervals-auth.js").read_text(encoding="utf-8")
 COMMON_JAVASCRIPT = (WWWROOT_DIR / "common.js").read_text(encoding="utf-8")
 
 
@@ -55,14 +59,16 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertTrue(selectors)
         self.assertEqual(set(), selectors - ids)
 
-    def test_markup_loads_local_assets_and_has_separate_api_keys(self):
+    def test_markup_loads_local_assets_and_only_asks_for_hevy_key(self):
         parsed = markup()
         for asset in parsed.assets:
             self.assertTrue((APP_DIR / asset).is_file(), asset)
         self.assertIn('id="hevyApiKey"', HTML)
-        self.assertIn('id="intervalsApiKey"', HTML)
+        self.assertIn('id="connectIntervalsButton"', HTML)
+        self.assertIn('id="disconnectIntervalsButton"', HTML)
+        self.assertNotIn('id="intervalsApiKey"', HTML)
         self.assertIn("Hevy API key", HTML)
-        self.assertIn("Intervals.icu API key", HTML)
+        self.assertNotIn("Intervals.icu API key", HTML)
 
     def test_feed_notice_is_between_header_and_app_grid(self):
         notice = (
@@ -118,7 +124,7 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn("selectedWorkoutIds = new Set();", JAVASCRIPT)
         self.assertIn("selectAllCheckbox.indeterminate", JAVASCRIPT)
         self.assertIn("body: JSON.stringify(activities)", JAVASCRIPT)
-        self.assertIn("uploadButton.disabled = selectedCount === 0 || busy;", JAVASCRIPT)
+        self.assertIn("uploadButton.disabled = selectedCount === 0 || busy || !intervalsAuth.isConnected;", JAVASCRIPT)
 
     def test_action_menu_updates_button_and_offers_upload_or_delete(self):
         self.assertIn('<select id="actionSelect">', HTML)
@@ -156,11 +162,12 @@ class ApiAppContractTests(unittest.TestCase):
         )[0]
         self.assertIn("window.confirm(", delete)
         self.assertIn("currentActivities.get(workout.id).activity", delete)
-        self.assertIn("common.findMatchingIntervalsActivities(activities, key)", delete)
+        self.assertIn("common.findMatchingIntervalsActivitiesWithToken(activities, intervalsAuth.accessToken)", delete)
         self.assertIn('fields: "id,external_id"', COMMON_JAVASCRIPT)
         self.assertIn("selectedByExternalId.has(candidate.external_id)", COMMON_JAVASCRIPT)
         self.assertIn("found.length > 1", COMMON_JAVASCRIPT)
         self.assertIn('{ method: "DELETE" }', delete)
+        self.assertIn("common.intervalsOAuthRequest(", delete)
         self.assertIn("selectedWorkoutIds = new Set([...selectedWorkoutIds].filter((id) => !selectedIds.has(id)));", delete)
         self.assertIn('showActionError("delete"', delete)
         self.assertNotIn("currentWorkouts = currentWorkouts.filter", delete)
@@ -179,7 +186,8 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn("const newest = dateAfter(dates[dates.length - 1]);", lookup)
         self.assertIn('oldest: `${oldest}T00:00:00`', lookup)
         self.assertIn('newest: `${newest}T00:00:00`', lookup)
-        self.assertEqual(1, lookup.count("await intervalsRequest("))
+        self.assertEqual(1, lookup.count("intervalsRequest(`"))
+        self.assertEqual(1, lookup.count("const result = await request(query);"))
         self.assertNotIn("for (const [date", lookup)
 
     def test_external_requests_have_a_finite_timeout(self):
@@ -205,9 +213,32 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertIn('"Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif', LANDING_HTML)
         self.assertNotIn("Georgia, serif", LANDING_HTML)
 
-    def test_both_app_pages_have_back_links_to_landing_page(self):
+    def test_both_app_pages_have_home_links_to_landing_page(self):
         for app_html in (HTML, CSV_HTML):
-            self.assertRegex(app_html, r'<a\b[^>]*class="back-link"[^>]*href="\.\./index\.html"[^>]*>Back</a>')
+            self.assertRegex(app_html, r'<a\b[^>]*class="back-link"[^>]*href="\.\./index\.html"[^>]*>Home</a>')
+
+    def test_project_links_are_centered_on_all_user_pages(self):
+        self.assertIn('href="privacy.html" target="_blank" rel="noopener noreferrer"', LANDING_HTML)
+        self.assertIn('href="https://github.com/tob-ias-b/hevytointervalsicu"', LANDING_HTML)
+        for page in (HTML, CSV_HTML, HELP_HTML, CSV_HELP_HTML):
+            self.assertIn('href="../privacy.html" target="_blank" rel="noopener noreferrer"', page)
+            self.assertIn('href="https://github.com/tob-ias-b/hevytointervalsicu"', page)
+            self.assertIn('class="site-footer"', page)
+        self.assertIn("Independent Project Maintainer", PRIVACY_HTML)
+        self.assertIn("github.com/tob-ias-b/hevytointervalsicu/issues", PRIVACY_HTML)
+        self.assertIn("ACTIVITY:WRITE", PRIVACY_HTML)
+
+    def test_help_links_open_new_tabs_and_help_pages_have_no_back_links(self):
+        for app_page in (HTML, CSV_HTML):
+            page = AppMarkup()
+            page.feed(app_page)
+            help_link = next(link for link in page.links if link.get("href") == "help.html")
+            self.assertEqual("_blank", help_link.get("target"))
+            self.assertIn("noopener", help_link.get("rel", ""))
+        for page in (HELP_HTML, CSV_HELP_HTML, PRIVACY_HTML):
+            self.assertNotIn("Back to app", page)
+            self.assertNotIn("Back to app selection", page)
+            self.assertNotIn('href="index.html"', page)
 
     def test_api_app_help_link_opens_separate_tab(self):
         links = markup().links
@@ -222,11 +253,47 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertTrue((APP_DIR / "styles.css").is_file())
         self.assertIn("https://developers.hevy.com/docs", HELP_HTML)
         self.assertIn("does not document a self-service key-generation location", HELP_HTML)
-        self.assertIn("Intervals.icu API key", HELP_HTML)
+        self.assertIn("Connect Intervals.icu", HELP_HTML)
         self.assertIn("Select all", HELP_HTML)
         self.assertIn("current page", HELP_HTML)
-        self.assertIn("cross-origin", HELP_HTML)
         self.assertIn("cannot be undone", HELP_HTML)
+
+    def test_oauth_uses_public_client_pkce_and_tab_scoped_token_storage(self):
+        self.assertIn('import { createIntervalsAuth } from "./intervals-auth.js";', JAVASCRIPT)
+        self.assertIn("createIntervalsAuth(intervalsOAuthClientId, intervalsRedirectUri)", JAVASCRIPT)
+        self.assertIn('import * as oauth from "oauth4webapi";', AUTH_JAVASCRIPT)
+        self.assertIn('meta name="intervals-oauth-client-id"', HTML)
+        self.assertIn("oauth.generateRandomState()", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.generateRandomCodeVerifier()", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.calculatePKCECodeChallenge(codeVerifier)", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.authorizationCodeGrantRequest(", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.processAuthorizationCodeResponse(", AUTH_JAVASCRIPT)
+        self.assertIn("oauth.None()", AUTH_JAVASCRIPT)
+        self.assertIn('window.sessionStorage.setItem(TOKEN_STORAGE_KEY', AUTH_JAVASCRIPT)
+        self.assertNotIn("client_secret", AUTH_JAVASCRIPT)
+        self.assertIn("ACTIVITY:WRITE", AUTH_JAVASCRIPT)
+
+    def test_intervals_api_calls_send_bearer_token_only_to_intervals_api(self):
+        self.assertIn('Authorization: `Bearer ${accessToken}`', COMMON_JAVASCRIPT)
+        self.assertIn('target.origin !== "https://intervals.icu"', COMMON_JAVASCRIPT)
+        self.assertIn("common.intervalsOAuthRequest(", JAVASCRIPT)
+        self.assertNotIn("/api/intervals", JAVASCRIPT)
+        self.assertNotIn("intervalsAppRequest", COMMON_JAVASCRIPT)
+
+    def test_deployment_builds_static_bundle_without_functions_api(self):
+        package = json.loads((REPO_ROOT / "package.json").read_text(encoding="utf-8"))
+        lockfile = json.loads((REPO_ROOT / "package-lock.json").read_text(encoding="utf-8"))
+        for name, version in (("oauth4webapi", "3.8.9"), ("esbuild", "0.25.12")):
+            with self.subTest(package=name):
+                self.assertEqual(package["dependencies"].get(name) or package["devDependencies"].get(name), version)
+                locked = lockfile["packages"][f"node_modules/{name}"]
+                self.assertEqual(locked["version"], version)
+                self.assertRegex(locked["integrity"], r"^sha512-[A-Za-z0-9+/]+=*$")
+        workflow = (REPO_ROOT / ".github" / "workflows" / "azure-static-web-apps-happy-mushroom-0b80c1410.yml").read_text(encoding="utf-8")
+        self.assertIn("scripts/check-oauth-version.mjs", workflow)
+        self.assertIn("npm ci", workflow)
+        self.assertIn("npm run build", workflow)
+        self.assertIn('api_location: ""', workflow)
 
 
 if __name__ == "__main__":
