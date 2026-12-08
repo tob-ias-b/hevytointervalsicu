@@ -103,6 +103,8 @@ Athlete ID `0` uses the athlete associated with the OAuth bearer token.
 
 The API Feed uses Intervals.icu OAuth authorization-code flow with PKCE and requests only `ACTIVITY:WRITE`. It uses [`oauth4webapi`](https://github.com/panva/oauth4webapi) for OAuth protocol processing and sends the tab's bearer token directly to Intervals.icu. Users can disconnect from the API Feed, which revokes the grant at Intervals.icu.
 
+The workflow builds the browser bundle using exact dependency versions in `package.json` and `package-lock.json`. The lockfile records SHA-512 integrity hashes, which `npm ci` verifies against downloaded package tarballs. A separate workflow step checks npm for a newer `oauth4webapi` version and emits a warning without blocking the build if an update is available or the registry cannot be reached.
+
 ## API specification
 
 `schema.json` is the Intervals.icu OpenAPI 3.0.1 specification from `https://intervals.icu/api/v1/docs`.

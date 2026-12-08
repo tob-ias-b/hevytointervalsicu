@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import re
 import unittest
 from html.parser import HTMLParser
@@ -280,8 +281,16 @@ class ApiAppContractTests(unittest.TestCase):
         self.assertNotIn("intervalsAppRequest", COMMON_JAVASCRIPT)
 
     def test_deployment_builds_static_bundle_without_functions_api(self):
-        self.assertIn('"oauth4webapi": "3.8.9"', (REPO_ROOT / "package.json").read_text(encoding="utf-8"))
+        package = json.loads((REPO_ROOT / "package.json").read_text(encoding="utf-8"))
+        lockfile = json.loads((REPO_ROOT / "package-lock.json").read_text(encoding="utf-8"))
+        for name, version in (("oauth4webapi", "3.8.9"), ("esbuild", "0.25.12")):
+            with self.subTest(package=name):
+                self.assertEqual(package["dependencies"].get(name) or package["devDependencies"].get(name), version)
+                locked = lockfile["packages"][f"node_modules/{name}"]
+                self.assertEqual(locked["version"], version)
+                self.assertRegex(locked["integrity"], r"^sha512-[A-Za-z0-9+/]+=*$")
         workflow = (REPO_ROOT / ".github" / "workflows" / "azure-static-web-apps-happy-mushroom-0b80c1410.yml").read_text(encoding="utf-8")
+        self.assertIn("scripts/check-oauth-version.mjs", workflow)
         self.assertIn("npm ci", workflow)
         self.assertIn("npm run build", workflow)
         self.assertIn('api_location: ""', workflow)

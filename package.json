@@ -12,6 +12,6 @@
     "oauth4webapi": "3.8.9"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "0.25.12"
   }
 }

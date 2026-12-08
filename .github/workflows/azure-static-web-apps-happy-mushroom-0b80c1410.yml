@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Check for a newer oauth4webapi version
+        run: node scripts/check-oauth-version.mjs
       - name: Build API Feed OAuth bundle
         run: |
           npm ci
