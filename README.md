@@ -41,10 +41,10 @@ API Feed is under `wwwroot/apifeed/`. Enter a Hevy API key to fetch workouts and
 Before connecting users:
 
 1. Register an Intervals.icu OAuth app at [intervals.icu/oauth/apply](https://intervals.icu/oauth/apply) and get it approved.
-2. Set the app up as a **public client**, enable PKCE (S256), and register the exact production redirect URI `https://<your-site-origin>/apifeed/`. For local testing, also register `http://127.0.0.1:4173/apifeed/`.
-3. Copy the OAuth **client ID** into the `intervals-oauth-client-id` meta tag in `wwwroot/apifeed/index.html`. The client ID is public; do not add a client secret to frontend code.
+2. Set the app up as a **public client**, enable PKCE (S256), and register the exact production redirect URIs `https://<your-site-origin>/apifeed/` and `https://<your-site-origin>/csvfeed/`. For local testing, also register `http://127.0.0.1:4173/apifeed/` and `http://127.0.0.1:4173/csvfeed/`.
+3. Copy the OAuth **client ID** into the `intervals-oauth-client-id` meta tag in both `wwwroot/apifeed/index.html` and `wwwroot/csvfeed/index.html`. The client ID is public; do not add a client secret to frontend code.
 
-The OAuth access token is kept in `sessionStorage` for the current tab: it survives refreshes, but a new tab must connect again. The token is accessible to scripts running on the app origin, so XSS or compromised page dependencies could expose it. The app asks only for `ACTIVITY:WRITE` and clears the token if Intervals.icu reports it as invalid.
+The OAuth access token is kept in `sessionStorage` for the current tab: it survives refreshes, but a new tab must connect again. Both feeds use the same token storage, so navigating between them in the same tab keeps the connection. The token is accessible to scripts running on the app origin, so XSS or compromised page dependencies could expose it. The app asks only for `ACTIVITY:WRITE` and clears the token if Intervals.icu reports it as invalid.
 
 The host/browser must allow direct requests to Intervals.icu. The API Feed uses the OAuth token endpoint and API CORS; if a browser reports a CORS error, check the deployed origin and provider support.
 

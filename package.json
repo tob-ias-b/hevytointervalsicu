@@ -6,7 +6,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "esbuild wwwroot/apifeed/app.js --bundle --platform=browser --target=es2020 --outfile=wwwroot/apifeed/app.bundle.js"
+    "build": "esbuild wwwroot/apifeed/app.js --bundle --platform=browser --target=es2020 --outfile=wwwroot/apifeed/app.bundle.js && esbuild wwwroot/csvfeed/app.js --bundle --platform=browser --target=es2020 --outfile=wwwroot/csvfeed/app.bundle.js"
   },
   "dependencies": {
     "oauth4webapi": "3.8.9"

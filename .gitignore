@@ -18,6 +18,7 @@ intervals_icu_manual_activities.json
 Thumbs.db
 node_modules/
 wwwroot/apifeed/app.bundle.js
+wwwroot/csvfeed/app.bundle.js
 
 # Keep the data directory available locally, but not its contents
 !data/.gitkeep

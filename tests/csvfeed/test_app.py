@@ -42,6 +42,22 @@ class CsvAppSelectionTests(unittest.TestCase):
         self.assertEqual(set(), selectors - parser.ids)
         for asset in parser.assets:
             self.assertTrue((APP_DIR / asset).is_file(), asset)
+        self.assertIn('src="app.bundle.js"', HTML)
+
+    def test_intervals_connection_uses_oauth_pkce_instead_of_an_api_key(self):
+        self.assertIn('import { createIntervalsAuth } from "../apifeed/intervals-auth.js";', JAVASCRIPT)
+        self.assertIn('createIntervalsAuth(intervalsOAuthClientId, intervalsRedirectUri)', JAVASCRIPT)
+        self.assertIn('new URL("/csvfeed/", window.location.origin)', JAVASCRIPT)
+        self.assertIn('meta name="intervals-oauth-client-id"', HTML)
+        self.assertIn('id="connectIntervalsButton"', HTML)
+        self.assertIn('id="disconnectIntervalsButton"', HTML)
+        self.assertIn("intervalsAuth.restoreConnection()", JAVASCRIPT)
+        self.assertIn("intervalsAuth.completeCallback()", JAVASCRIPT)
+        self.assertNotIn('id="apiKey"', HTML)
+        self.assertNotIn("Basic", JAVASCRIPT)
+        self.assertIn("common.intervalsOAuthRequest(", JAVASCRIPT)
+        self.assertIn("common.findMatchingIntervalsActivitiesWithToken(", JAVASCRIPT)
+        self.assertIn("!intervalsAuth.isConnected", JAVASCRIPT)
 
     def test_feed_notice_is_between_header_and_app_grid(self):
         notice = (
@@ -73,7 +89,7 @@ class CsvAppSelectionTests(unittest.TestCase):
         self.assertIn("selectedActivityIds.add(activity.id)", JAVASCRIPT)
         self.assertIn("selectedActivityIds.delete(activity.id)", JAVASCRIPT)
         self.assertIn("selectAllCheckbox.indeterminate", JAVASCRIPT)
-        self.assertIn("uploadButton.disabled = selectedCount === 0;", JAVASCRIPT)
+        self.assertIn("uploadButton.disabled = selectedCount === 0 || !intervalsAuth.isConnected", JAVASCRIPT)
         self.assertRegex(JAVASCRIPT, re.compile(r"selectedActivityIds = new Set\(\);\s*renderActivities\(activities\)", re.S))
 
     def test_select_all_selects_or_clears_all_converted_activities(self):
@@ -124,7 +140,7 @@ class CsvAppSelectionTests(unittest.TestCase):
             'uploadButton.addEventListener("click"', 1
         )[0]
         self.assertIn("window.confirm(", delete)
-        self.assertIn("common.findMatchingIntervalsActivities(selectedActivities, key)", delete)
+        self.assertIn("common.findMatchingIntervalsActivitiesWithToken(", delete)
         self.assertIn('fields: "id,external_id"', COMMON_JAVASCRIPT)
         self.assertIn("selectedByExternalId.has(candidate.external_id)", COMMON_JAVASCRIPT)
         self.assertIn("found.length > 1", COMMON_JAVASCRIPT)
@@ -150,6 +166,7 @@ class CsvAppSelectionTests(unittest.TestCase):
         self.assertIn('oldest: `${oldest}T00:00:00`', lookup)
         self.assertIn('newest: `${newest}T00:00:00`', lookup)
         self.assertEqual(1, lookup.count("intervalsRequest(`"))
+        self.assertEqual(1, lookup.count("intervalsOAuthRequest("))
         self.assertEqual(1, lookup.count("const result = await request(query);"))
         self.assertNotIn("for (const [date", lookup)
 
