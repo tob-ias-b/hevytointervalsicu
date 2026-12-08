@@ -16,6 +16,8 @@ intervals_icu_manual_activities.json
 .vscode/
 .DS_Store
 Thumbs.db
+node_modules/
+wwwroot/apifeed/app.bundle.js
 
 # Keep the data directory available locally, but not its contents
 !data/.gitkeep

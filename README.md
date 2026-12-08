@@ -1,12 +1,12 @@
 # Hevy to Intervals.icu
 
-A dependency-free browser tool for converting Hevy workouts into Intervals.icu manual activities. It offers two equally supported versions: CSV Feed imports a Hevy workout export, while API Feed fetches workouts directly from Hevy.
+A browser tool for converting Hevy workouts into Intervals.icu manual activities. CSV Feed imports a Hevy workout export, while API Feed fetches workouts from Hevy and connects directly to Intervals.icu with OAuth 2.0 PKCE.
 
 The app does not upload FIT, TCX, GPX, or other activity files.
 
 ## Features
 
-- Runs entirely in the browser with no package installation.
+- Runs in the browser; API Feed bundles a small OAuth client library at build time.
 - Supports CSV import and direct Hevy API access.
 - Generates stable SHA-256 IDs and `external_id` values.
 - Creates a grouped exercise description for each workout.
@@ -16,15 +16,17 @@ The app does not upload FIT, TCX, GPX, or other activity files.
 
 ## Run locally
 
-Open `wwwroot/index.html` in a modern browser, or serve the web root with a static HTTP server:
+Build the API Feed's OAuth bundle, then serve the web root with a static HTTP server:
 
 ```sh
-python3 -m http.server 4173 --directory wwwroot
+npm ci
+npm run build
+./serve.sh
 ```
 
-Then open `http://127.0.0.1:4173` and choose the CSV or API version.
+In Flatpak VS Code, use `flatpak-spawn --host npm` for npm commands because the host's Node/npm are not on the sandbox PATH. The test scripts automatically use `flatpak-spawn --host node` when Node is unavailable inside the sandbox.
 
-Both versions can also be opened directly from `wwwroot/csvfeed/` and `wwwroot/apifeed/`.
+The launcher binds only to localhost. Localhost HTTP is treated as a secure context by browsers, so HTTPS certificates are not needed. Open `http://127.0.0.1:4173` and choose the CSV or API version. The API Feed OAuth client ID and redirect URI must also be configured in Intervals.icu for local testing.
 
 ## CSV Feed
 
@@ -32,15 +34,29 @@ CSV Feed is under `wwwroot/csvfeed/`. Select a Hevy workout export, convert it, 
 
 ## API Feed
 
-API Feed is under `wwwroot/apifeed/`. Enter a Hevy API key to fetch workouts and an Intervals.icu API key to upload selected workouts. Workouts are fetched 10 at a time; selections apply to the current page only. The browser must be able to make cross-origin requests to both APIs.
+API Feed is under `wwwroot/apifeed/`. Enter a Hevy API key to fetch workouts and connect an Intervals.icu account to upload or delete selected workouts. Workouts are fetched 10 at a time; selections apply to the current page only. The browser calls both services directly; no Functions API or token database is deployed.
+
+### Configure Intervals.icu OAuth
+
+Before connecting users:
+
+1. Register an Intervals.icu OAuth app at [intervals.icu/oauth/apply](https://intervals.icu/oauth/apply) and get it approved.
+2. Set the app up as a **public client**, enable PKCE (S256), and register the exact production redirect URI `https://<your-site-origin>/apifeed/`. For local testing, also register `http://127.0.0.1:4173/apifeed/`.
+3. Copy the OAuth **client ID** into the `intervals-oauth-client-id` meta tag in `wwwroot/apifeed/index.html`. The client ID is public; do not add a client secret to frontend code.
+
+The OAuth access token is kept in `sessionStorage` for the current tab: it survives refreshes, but a new tab must connect again. The token is accessible to scripts running on the app origin, so XSS or compromised page dependencies could expose it. The app asks only for `ACTIVITY:WRITE` and clears the token if Intervals.icu reports it as invalid.
+
+The host/browser must allow direct requests to Intervals.icu. The API Feed uses the OAuth token endpoint and API CORS; if a browser reports a CORS error, check the deployed origin and provider support.
 
 Run the API-version checks with:
 
 ```sh
+npm ci
+npm run build
 ./tests/apifeed/test.sh
 ```
 
-The script uses Node for an optional JavaScript syntax check when available, then runs the API app contract tests with Python 3. These checks do not contact either API.
+The API Feed test script checks JavaScript syntax with Node and runs app contract tests with Python 3. These checks do not contact either API.
 
 ## CSV format
 
@@ -83,9 +99,11 @@ The bulk endpoint is:
 POST https://intervals.icu/api/v1/athlete/0/activities/manual/bulk
 ```
 
-Athlete ID `0` uses the athlete associated with the API key.
+Athlete ID `0` uses the athlete associated with the OAuth bearer token.
 
-Authentication uses HTTP Basic authentication with username `API_KEY` and the Intervals.icu API key as the password. The key remains in the current browser tab and is never written to the generated JSON or to repository files.
+The API Feed uses Intervals.icu OAuth authorization-code flow with PKCE and requests only `ACTIVITY:WRITE`. It uses [`oauth4webapi`](https://github.com/panva/oauth4webapi) for OAuth protocol processing and sends the tab's bearer token directly to Intervals.icu. Users can disconnect from the API Feed, which revokes the grant at Intervals.icu.
+
+The workflow builds the browser bundle using exact dependency versions in `package.json` and `package-lock.json`. The lockfile records SHA-512 integrity hashes, which `npm ci` verifies against downloaded package tarballs. A separate workflow step checks npm for a newer `oauth4webapi` version and emits a warning without blocking the build if an update is available or the registry cannot be reached.
 
 ## API specification
 
@@ -95,7 +113,7 @@ Future payload and endpoint changes should be based on:
 
 - `paths` for endpoints and HTTP methods.
 - `components.schemas.Activity` for manual activity fields.
-- `components.securitySchemes.APIKey` for authentication.
+- `components.securitySchemes.AccessToken` for OAuth bearer authentication.
 - `components.schemas.Activity.source` and other enum definitions.
 
 Refresh it with:

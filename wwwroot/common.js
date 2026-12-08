@@ -37,6 +37,7 @@ const HevyIntervalsCommon = (() => {
     const suffix = detail ? `: ${detail.slice(0, 400)}` : "";
     return {
       message: `Intervals.icu returned HTTP ${status}${suffix}`,
+      status: response.status,
       responseJson,
       hasResponseJson
     };
@@ -74,12 +75,53 @@ const HevyIntervalsCommon = (() => {
     }
   }
 
+  async function intervalsOAuthRequest(url, accessToken, options = {}) {
+    const target = new URL(url);
+    if (
+      target.origin !== "https://intervals.icu" ||
+      !target.pathname.startsWith("/api/v1/") ||
+      typeof accessToken !== "string" ||
+      !accessToken
+    ) {
+      throw new Error("Invalid Intervals.icu OAuth request.");
+    }
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const response = await fetch(target, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          ...options.headers
+        },
+        signal: controller.signal
+      });
+      const text = (await response.text()).trim();
+      let responseJson = null;
+      let hasResponseJson = false;
+      if (text) {
+        try {
+          responseJson = JSON.parse(text);
+          hasResponseJson = true;
+        } catch (error) {}
+      }
+      return { response, text, responseJson, hasResponseJson };
+    } catch (error) {
+      if (error.name === "AbortError") {
+        throw new Error("The request timed out. Check your connection and try again.");
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
   function actionRequestErrorMessage(error) {
     if (error.name === "AbortError") {
       return "The request timed out. Check your connection and try again.";
     }
     if (error instanceof TypeError || /failed to fetch|networkerror/i.test(error.message || "")) {
-      return "Could not reach Intervals.icu. Check your connection and whether the API permits browser cross-origin requests.";
+      return "Could not reach the API. Check your connection and whether the service is available.";
     }
     return error.message || "Unable to complete the Intervals.icu request.";
   }
@@ -134,6 +176,21 @@ const HevyIntervalsCommon = (() => {
   }
 
   async function findMatchingIntervalsActivities(selectedActivities, key) {
+    return findMatchingIntervalsActivitiesUsing(selectedActivities, (query) =>
+      intervalsRequest(`https://intervals.icu/api/v1/athlete/0/activities?${query}`, key)
+    );
+  }
+
+  async function findMatchingIntervalsActivitiesWithToken(selectedActivities, accessToken) {
+    return findMatchingIntervalsActivitiesUsing(selectedActivities, (query) =>
+      intervalsOAuthRequest(
+        `https://intervals.icu/api/v1/athlete/0/activities?${query}`,
+        accessToken
+      )
+    );
+  }
+
+  async function findMatchingIntervalsActivitiesUsing(selectedActivities, request) {
     const selectedByExternalId = new Map();
     const dates = [];
     for (const activity of selectedActivities) {
@@ -157,10 +214,7 @@ const HevyIntervalsCommon = (() => {
       limit: "10000",
       fields: "id,external_id"
     });
-    const result = await intervalsRequest(
-      `https://intervals.icu/api/v1/athlete/0/activities?${query}`,
-      key
-    );
+    const result = await request(query);
     if (!result.response.ok) {
       return { error: responseError(result.response, result.text, result.responseJson, result.hasResponseJson) };
     }
@@ -201,12 +255,14 @@ const HevyIntervalsCommon = (() => {
     sha256,
     responseError,
     intervalsRequest,
+    intervalsOAuthRequest,
     actionRequestErrorMessage,
     dateAfter,
     formatLocalIso,
     validDate,
     downloadJson,
-    findMatchingIntervalsActivities
+    findMatchingIntervalsActivities,
+    findMatchingIntervalsActivitiesWithToken
   });
 })();
 
