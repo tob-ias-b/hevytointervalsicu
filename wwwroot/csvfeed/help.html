@@ -41,14 +41,14 @@
         <ol>
           <li>Select individual workouts using their checkboxes, or use <strong>Select all</strong> to select every converted workout.</li>
           <li>Choose <strong>Upload</strong> or <strong>Delete</strong> in the <strong>Action</strong> menu. The main button updates to show the selected action.</li>
-          <li>Enter your Intervals.icu API key in the app. It is used only for requests and is not included in the exported activities.</li>
+          <li>Select <strong>Connect Intervals.icu</strong> and approve the app. The CSV Feed uses the same OAuth permission as the API Feed and does not ask for your Intervals.icu API key.</li>
           <li>Only checked workouts are uploaded or deleted. Deleting permanently removes matching activities from Intervals.icu and cannot be undone; the app asks you to confirm first.</li>
           <li><strong>Download JSON</strong> saves all converted activities, regardless of checkbox selection, so you can keep or inspect the full conversion.</li>
         </ol>
       </section>
 
       <aside class="help-note">
-        Your CSV is processed in this browser. Review the selected activities before uploading, and keep your Intervals.icu API key private.
+        Your CSV is processed in this browser. Review the selected activities before uploading. The OAuth access token is kept in this tab's session storage and is available to scripts running on this site.
       </aside>
     </article>
     <footer class="site-footer">

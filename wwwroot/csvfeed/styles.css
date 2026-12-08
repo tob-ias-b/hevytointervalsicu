@@ -91,6 +91,8 @@ h2 { margin-bottom: 14px; font-size: 18px; }
 
 .settings { padding: 18px; height: fit-content; }
 .settings h2:not(:first-child) { margin-top: 24px; }
+.connection-status { margin: 0 0 10px; font-size: 13px; }
+.connection-note { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 
 .site-footer { margin-top: 22px; color: var(--muted); font-size: 13px; text-align: center; }
 .site-footer a { color: inherit; text-underline-offset: 2px; }
