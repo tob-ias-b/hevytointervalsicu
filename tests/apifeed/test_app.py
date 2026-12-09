@@ -61,7 +61,14 @@ class ApiAppContractTests(unittest.TestCase):
 
     def test_markup_loads_local_assets_and_only_asks_for_hevy_key(self):
         parsed = markup()
+        external_assets = [asset for asset in parsed.assets if asset.startswith(("http://", "https://"))]
+        self.assertEqual(
+            ["https://static.cloudflareinsights.com/beacon.min.js"],
+            external_assets,
+        )
         for asset in parsed.assets:
+            if asset in external_assets:
+                continue
             self.assertTrue((APP_DIR / asset).is_file(), asset)
         self.assertIn('id="hevyApiKey"', HTML)
         self.assertIn('id="connectIntervalsButton"', HTML)
