@@ -40,7 +40,14 @@ class CsvAppSelectionTests(unittest.TestCase):
         selectors = set(re.findall(r'document\.querySelector\("#([^"]+)"\)', JAVASCRIPT))
         self.assertTrue(selectors)
         self.assertEqual(set(), selectors - parser.ids)
+        external_assets = [asset for asset in parser.assets if asset.startswith(("http://", "https://"))]
+        self.assertEqual(
+            ["https://static.cloudflareinsights.com/beacon.min.js"],
+            external_assets,
+        )
         for asset in parser.assets:
+            if asset in external_assets:
+                continue
             self.assertTrue((APP_DIR / asset).is_file(), asset)
         self.assertIn('src="app.bundle.js"', HTML)
 
