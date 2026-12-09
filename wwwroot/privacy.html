@@ -16,7 +16,7 @@
     </header>
 
     <article class="panel help-content">
-      <p>Last updated: 7 December 2026</p>
+      <p>Last updated: 9 December 2026</p>
 
       <section>
         <h2>Who operates this app</h2>
@@ -43,7 +43,8 @@
       <section>
         <h2>Storage and third parties</h2>
         <p>The app runs in your browser and has no application backend that stores your workouts or credentials. Workout data is held in page memory while you use the app; the OAuth token remains in tab-scoped session storage until you disconnect, an API request is rejected as unauthorized, or the browser clears the session. Files you download are under your control.</p>
-        <p>Hevy receives API Feed workout requests and your Hevy API key. Intervals.icu receives the API requests and activity data you choose to send, and stores uploaded activities under its own terms and privacy practices. The static site host may process ordinary requests and security logs when serving the app, under its own policies. The app does not include advertising or analytics code.</p>
+        <p>Hevy receives API Feed workout requests and your Hevy API key. Intervals.icu receives the API requests and activity data you choose to send, and stores uploaded activities under its own terms and privacy practices. The static site host may process ordinary requests and security logs when serving the app, under its own policies.</p>
+        <p>The site also loads <a href="https://developers.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer">Cloudflare Web Analytics</a>. When you view a page, the browser sends page-view and performance measurements to Cloudflare. The available analytics dimensions include page path, referrer, country, device type, browser, and operating system. This app does not configure custom analytics events or send workout details, CSV contents, API keys, or OAuth tokens as analytics event properties. Cloudflare processes analytics data under its <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">privacy policy</a>. The beacon may be blocked by browser settings or extensions, so analytics may be incomplete.</p>
         <p>Workout data comes from your Hevy account or export. Check Hevy's terms and any applicable data-source restrictions before transferring it to another service.</p>
       </section>
 
@@ -53,5 +54,6 @@
       </section>
     </article>
   </main>
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "bc7f5ecb42e845468bf336ed170ebe9d"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
