@@ -2,6 +2,80 @@
 
 const HevyIntervalsCommon = (() => {
   const REQUEST_TIMEOUT_MS = 15000;
+  const REQUESTS_PER_SECOND = 10;
+  const MAX_429_RETRIES = 3;
+  const DEFAULT_429_RETRY_MS = 1000;
+  const requestTimestamps = [];
+  let requestCapacityQueue = Promise.resolve();
+
+  function delay(milliseconds) {
+    return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+  }
+
+  async function waitForIntervalsCapacity() {
+    let release;
+    const previous = requestCapacityQueue;
+    requestCapacityQueue = new Promise((resolve) => {
+      release = resolve;
+    });
+    await previous;
+
+    try {
+      while (true) {
+        const now = Date.now();
+        while (requestTimestamps.length > 0 && requestTimestamps[0] <= now - 1000) {
+          requestTimestamps.shift();
+        }
+        if (requestTimestamps.length < REQUESTS_PER_SECOND) {
+          requestTimestamps.push(now);
+          return;
+        }
+        await delay(requestTimestamps[0] + 1000 - now);
+      }
+    } finally {
+      release();
+    }
+  }
+
+  function retryAfterMilliseconds(response) {
+    const retryAfter = response.headers.get("Retry-After");
+    if (!retryAfter) return DEFAULT_429_RETRY_MS;
+
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.ceil(seconds * 1000);
+    }
+
+    const retryAt = Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) {
+      return Math.max(0, retryAt - Date.now());
+    }
+    return DEFAULT_429_RETRY_MS;
+  }
+
+  async function fetchIntervalsResponse(url, options) {
+    let retries = 0;
+    while (true) {
+      await waitForIntervalsCapacity();
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        if (response.status !== 429 || retries >= MAX_429_RETRIES) {
+          return response;
+        }
+        retries += 1;
+        await delay(retryAfterMilliseconds(response));
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw new Error("The request timed out. Check your connection and try again.");
+        }
+        throw error;
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    }
+  }
 
   function formatNumber(value) {
     return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)));
@@ -44,35 +118,23 @@ const HevyIntervalsCommon = (() => {
   }
 
   async function intervalsRequest(url, key, options = {}) {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          "Authorization": `Basic ${btoa(`API_KEY:${key}`)}`,
-          ...options.headers
-        },
-        signal: controller.signal
-      });
-      const text = (await response.text()).trim();
-      let responseJson = null;
-      let hasResponseJson = false;
-      if (text) {
-        try {
-          responseJson = JSON.parse(text);
-          hasResponseJson = true;
-        } catch (error) {}
+    const response = await fetchIntervalsResponse(url, {
+      ...options,
+      headers: {
+        "Authorization": `Basic ${btoa(`API_KEY:${key}`)}`,
+        ...options.headers
       }
-      return { response, text, responseJson, hasResponseJson };
-    } catch (error) {
-      if (error.name === "AbortError") {
-        throw new Error("The request timed out. Check your connection and try again.");
-      }
-      throw error;
-    } finally {
-      window.clearTimeout(timeoutId);
+    });
+    const text = (await response.text()).trim();
+    let responseJson = null;
+    let hasResponseJson = false;
+    if (text) {
+      try {
+        responseJson = JSON.parse(text);
+        hasResponseJson = true;
+      } catch (error) {}
     }
+    return { response, text, responseJson, hasResponseJson };
   }
 
   async function intervalsOAuthRequest(url, accessToken, options = {}) {
@@ -85,35 +147,23 @@ const HevyIntervalsCommon = (() => {
     ) {
       throw new Error("Invalid Intervals.icu OAuth request.");
     }
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const response = await fetch(target, {
-        ...options,
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          ...options.headers
-        },
-        signal: controller.signal
-      });
-      const text = (await response.text()).trim();
-      let responseJson = null;
-      let hasResponseJson = false;
-      if (text) {
-        try {
-          responseJson = JSON.parse(text);
-          hasResponseJson = true;
-        } catch (error) {}
+    const response = await fetchIntervalsResponse(target, {
+      ...options,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...options.headers
       }
-      return { response, text, responseJson, hasResponseJson };
-    } catch (error) {
-      if (error.name === "AbortError") {
-        throw new Error("The request timed out. Check your connection and try again.");
-      }
-      throw error;
-    } finally {
-      window.clearTimeout(timeoutId);
+    });
+    const text = (await response.text()).trim();
+    let responseJson = null;
+    let hasResponseJson = false;
+    if (text) {
+      try {
+        responseJson = JSON.parse(text);
+        hasResponseJson = true;
+      } catch (error) {}
     }
+    return { response, text, responseJson, hasResponseJson };
   }
 
   function actionRequestErrorMessage(error) {

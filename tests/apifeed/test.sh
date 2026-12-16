@@ -24,6 +24,7 @@ if ((${#NODE[@]})); then
   "${NODE[@]}" --check "$APP_DIR/app.js"
   "${NODE[@]}" --check "$APP_DIR/app.bundle.js"
   "${NODE[@]}" --test "$REPO_ROOT/tests/apifeed/oauth_protocol.test.mjs"
+  "${NODE[@]}" --test "$REPO_ROOT/tests/apifeed/rate_limiting.test.mjs"
 else
   echo "Node not found; skipping JavaScript syntax check."
 fi
