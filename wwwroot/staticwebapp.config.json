@@ -1,0 +1,6 @@
+{
+  "globalHeaders": {
+    "Access-Control-Allow-Origin": "https://static.cloudflareinsights.com",
+    "Access-Control-Allow-Methods": "GET, OPTIONS"
+  }
+}
